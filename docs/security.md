@@ -41,7 +41,7 @@ The server masks `broker_password` when it logs its configuration.
 
 ## What this transport cannot do
 
-- **It does not survive an idle eviction.** After `idle_timeout` seconds of silence (300 seconds by default), the server drops the connection and sends nothing to the satellite. The next message of the satellite is lost, and the satellite stays without a session until it connects again. Set `idle_timeout` to `0`.
+- **It does not survive an idle eviction.** After `idle_timeout` seconds of silence (300 seconds by default), the server drops the connection and sends nothing to the satellite. The next message of the satellite is lost, and the satellite stays without a session until it connects again. Set `idle_timeout` to `0`. This avoids [issue 29](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/issues/29).
 - One access key is one connection. Two satellites cannot share a key.
 - It does not queue messages for a satellite that is offline. The server publishes with no retention.
 - It sends binary frames, such as audio, with QoS 0. The broker can drop them.
