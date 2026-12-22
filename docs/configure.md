@@ -37,7 +37,8 @@ On the broker host, install Mosquitto:
 
 ```bash
 sudo apt install mosquitto mosquitto-clients
-sudo systemctl enable --now mosquitto
+sudo systemctl enable mosquitto
+sudo systemctl start mosquitto
 ```
 
 Add `/etc/mosquitto/conf.d/hivemind.conf`:
