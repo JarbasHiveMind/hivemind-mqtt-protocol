@@ -735,6 +735,26 @@ class TestOnMessageEdgeCases:
 
         p.hm_protocol.handle_message.assert_not_called()
 
+    def test_an_error_in_the_handler_drops_only_that_message(self):
+        """paho ends its loop, which serves every satellite, on an exception."""
+        p = _make_protocol()
+        p.hm_protocol.handle_message.side_effect = [RuntimeError("boom"), None]
+
+        p._on_message(p._mqtt, None, self._make_msg("hivemind/sat1/in", b"data"))
+        p._on_message(p._mqtt, None, self._make_msg("hivemind/sat2/in", b"data"))
+
+        assert [c.args[1].key for c in
+                p.hm_protocol.handle_message.call_args_list] == ["sat1", "sat2"]
+
+    def test_an_error_while_a_satellite_connects_drops_only_that_message(self):
+        p = _make_protocol()
+        p.hm_protocol.db.sync.side_effect = [OSError("disk"), None]
+
+        p._on_message(p._mqtt, None, self._make_msg("hivemind/sat1/in", b"data"))
+        p._on_message(p._mqtt, None, self._make_msg("hivemind/sat2/in", b"data"))
+
+        assert list(p._peers) == ["sat2"]
+
     def test_known_peer_last_seen_updated(self):
         """Inbound c2s from known peer updates _last_seen timestamp."""
         p = _make_protocol()
