@@ -140,6 +140,13 @@ on eviction. Set `idle_timeout: 0` to disable eviction.
 
 The default is 300 seconds.
 
+## Stop
+
+`HiveMindMqttProtocol.stop()` ends `run()` and the idle sweep. It publishes `offline` on the
+status topic of each connected satellite and on the status topic of the master, then it leaves
+the broker. The master publishes its own `offline` because a broker sends no last will after a
+clean disconnect.
+
 ## Authoring a transport plugin
 
 See [hivemind-websocket-protocol: authoring a transport plugin](https://github.com/JarbasHiveMind/hivemind-websocket-protocol/blob/dev/docs/architecture.md#authoring-a-transport-plugin)

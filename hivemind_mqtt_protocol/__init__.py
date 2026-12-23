@@ -136,6 +136,11 @@ def _redacted_config(config: dict[str, Any]) -> dict[str, Any]:
         for key, value in config.items()
     }
 
+
+#: Seconds that ``stop()`` waits for the broker to take the last message.
+_STOP_TIMEOUT = 2.0
+
+
 @dataclass
 class HiveMindMqttProtocol(NetworkProtocol):
     """MQTT broker-mediated network protocol for hivemind-core.
@@ -170,6 +175,7 @@ class HiveMindMqttProtocol(NetworkProtocol):
     _last_seen: Dict[str, float] = field(default_factory=dict, init=False, repr=False)
     _mqtt: Optional[mqtt.Client] = field(default=None, init=False, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
+    _stopping: threading.Event = field(default_factory=threading.Event, init=False, repr=False)
 
     # ------------------------------------------------------------------
     # Helpers
@@ -428,6 +434,10 @@ class HiveMindMqttProtocol(NetworkProtocol):
     # ------------------------------------------------------------------
 
     def _on_connect(self, client: mqtt.Client, userdata: Any, flags: Any, rc: int) -> None:
+        if self._stopping.is_set():
+            # stop() came while paho opened the connection
+            client.disconnect()
+            return
         if rc != 0:
             self._set_broker_ready(False)
             LOG.error(f"[MQTT] Broker connection failed, rc={rc}")
@@ -448,6 +458,8 @@ class HiveMindMqttProtocol(NetworkProtocol):
             userdata: paho user data (unused).
             msg: the received message.
         """
+        if self._stopping.is_set():
+            return
         try:
             self._handle_mqtt_message(msg)
         except Exception:
@@ -549,8 +561,7 @@ class HiveMindMqttProtocol(NetworkProtocol):
     # ------------------------------------------------------------------
 
     def _idle_sweep(self, idle_timeout: float) -> None:
-        while True:
-            time.sleep(max(idle_timeout / 4, 30))
+        while not self._stopping.wait(max(idle_timeout / 4, 30)):
             now = time.monotonic()
             with self._lock:
                 stale = [k for k, ts in list(self._last_seen.items()) if (now - ts) > idle_timeout]
@@ -559,8 +570,35 @@ class HiveMindMqttProtocol(NetworkProtocol):
                 self._disconnect_peer(key)
 
     # ------------------------------------------------------------------
-    # run()
+    # run() and stop()
     # ------------------------------------------------------------------
+
+    def stop(self) -> None:
+        """Close each satellite and leave the broker, so that ``run()`` returns.
+
+        Publishes ``offline`` for each satellite and for this listener: the
+        broker sends no last will after a clean disconnect. Safe from any
+        thread, before ``run()``, and more than once.
+        """
+        if self._stopping.is_set():
+            return
+        self._stopping.set()
+        if self._mqtt is None:
+            return
+        self._close_peers()
+        info = self._mqtt.publish(self.master_status_topic(), _OFFLINE, qos=1, retain=True)
+        if info.rc == mqtt.MQTT_ERR_SUCCESS:
+            info.wait_for_publish(_STOP_TIMEOUT)
+        self._mqtt.disconnect()
+
+    def _close_peers(self) -> None:
+        with self._lock:
+            peers = list(self._peers.values())
+        for conn in peers:
+            try:
+                conn.disconnect(1001, "server shutdown")
+            except Exception:
+                LOG.exception(f"[MQTT] could not disconnect {conn.key!r}")
 
     def run(self) -> None:
         """Connect to the broker and serve satellites until the loop ends.
@@ -570,6 +608,8 @@ class HiveMindMqttProtocol(NetworkProtocol):
         0 or less, then blocks in paho's ``loop_forever``. The config is logged
         at debug level with the broker password masked.
         """
+        if self._stopping.is_set():
+            return
         LOG.debug("[MQTT] protocol config: %s", _redacted_config(self.config))
 
         broker_host: str = str(self._cfg("broker_host") or "localhost")
@@ -616,6 +656,9 @@ class HiveMindMqttProtocol(NetworkProtocol):
         self._mqtt.on_disconnect = self._on_disconnect
 
         self._mqtt.connect_async(broker_host, broker_port, keepalive=60)
+        if self._stopping.is_set():
+            # connect_async() clears an earlier disconnect() of stop()
+            return
 
         # Missing/None → default; any value <= 0 disables the sweep entirely.
         raw_idle = self._cfg("idle_timeout")
@@ -631,3 +674,5 @@ class HiveMindMqttProtocol(NetworkProtocol):
             self._mqtt.loop_forever(retry_first_connection=True)
         finally:
             self._set_broker_ready(False)
+            if self._stopping.is_set():
+                self._close_peers()  # one that connected during stop()
