@@ -9,7 +9,8 @@ import paho.mqtt.client as paho
 import pytest
 
 from hivemind_mqtt_protocol import HiveMindMqttProtocol
-from tests.e2e.broker import FakeMqttBroker
+
+from .broker import FakeMqttBroker
 
 
 def _protocol(**config):
