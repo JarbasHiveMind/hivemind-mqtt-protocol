@@ -736,7 +736,7 @@ class TestOnMessageEdgeCases:
         p.hm_protocol.handle_message.assert_not_called()
 
     def test_an_error_in_the_handler_drops_only_that_message(self):
-        """paho ends its loop, which serves every satellite, on an exception."""
+        """The message of the next satellite is handled."""
         p = _make_protocol()
         p.hm_protocol.handle_message.side_effect = [RuntimeError("boom"), None]
 

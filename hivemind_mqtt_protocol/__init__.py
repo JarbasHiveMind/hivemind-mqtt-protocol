@@ -439,10 +439,9 @@ class HiveMindMqttProtocol(NetworkProtocol):
         self._set_broker_ready(True)
 
     def _on_message(self, client: mqtt.Client, userdata: Any, msg: mqtt.MQTTMessage) -> None:
-        """paho callback: handle one MQTT message, and drop it on an error.
+        """paho callback: handle one MQTT message.
 
-        One loop serves every satellite, and paho ends the loop when a
-        callback raises.
+        An error of a handler is logged and the message is dropped.
 
         Args:
             client: the paho client (unused; the listener keeps its own).
