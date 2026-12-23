@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.3a1](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/tree/0.3.3a1) (2026-12-23)
+
+[Full Changelog](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/compare/0.3.2a1...0.3.3a1)
+
+**Merged pull requests:**
+
+- fix: an error while one message is handled keeps the listener running [\#31](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/pull/31) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.3.2a1](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/tree/0.3.2a1) (2026-11-13)
 
 [Full Changelog](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/compare/0.3.1a1...0.3.2a1)
