@@ -439,7 +439,22 @@ class HiveMindMqttProtocol(NetworkProtocol):
         self._set_broker_ready(True)
 
     def _on_message(self, client: mqtt.Client, userdata: Any, msg: mqtt.MQTTMessage) -> None:
-        """paho callback: route one MQTT message to its satellite connection.
+        """paho callback: handle one MQTT message.
+
+        An error of a handler is logged and the message is dropped.
+
+        Args:
+            client: the paho client (unused; the listener keeps its own).
+            userdata: paho user data (unused).
+            msg: the received message.
+        """
+        try:
+            self._handle_mqtt_message(msg)
+        except Exception:
+            LOG.exception(f"[MQTT] dropping a message on {msg.topic!r}")
+
+    def _handle_mqtt_message(self, msg: mqtt.MQTTMessage) -> None:
+        """Route one MQTT message to its satellite connection.
 
         A topic outside this listener's layout is logged and dropped. A status
         message disconnects a peer whose last will says ``offline`` (the listener's
@@ -449,8 +464,6 @@ class HiveMindMqttProtocol(NetworkProtocol):
         and dropped.
 
         Args:
-            client: the paho client (unused; the listener keeps its own).
-            userdata: paho user data (unused).
             msg: the received message.
         """
         topic: str = msg.topic
