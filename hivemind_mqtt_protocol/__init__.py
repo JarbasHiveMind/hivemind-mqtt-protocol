@@ -79,9 +79,10 @@ _OFFLINE = "offline"
 _DEFAULT_IDLE_TIMEOUT = 300
 
 #: Seconds in which a key that the database does not hold gets no second
-#: database read and no second log line. A client that was added in that time
-#: connects when they are over.
-_UNKNOWN_KEY_WINDOW = 5.0
+#: database read and no second log line. It stays short, because a satellite
+#: sends its first frame once: a client that was just added connects at once or
+#: after 1 second.
+_UNKNOWN_KEY_WINDOW = 1.0
 #: Unknown keys remembered at a time; the oldest is forgotten first.
 _UNKNOWN_KEY_MAX = 1024
 

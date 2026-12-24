@@ -98,8 +98,8 @@ or `<prefix>/<topic_namespace>/c2s/<api_key>` when `topic_namespace` is set:
    session key, and encrypted frames flow in both directions.
 
 A key that the database does not hold gets one database read and one log line
-in each 5 seconds. The master drops the other frames of that key. A client that
-was added in that time connects with its first frame after it.
+in each second. The master drops the other frames of that key. A client that was
+just added connects at once or after 1 second.
 
 Because the master starts the handshake in step 2, the satellite must not
 start its own handshake before that first round-trip. Doing so would race the

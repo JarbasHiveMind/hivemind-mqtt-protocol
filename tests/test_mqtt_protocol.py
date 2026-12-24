@@ -1148,12 +1148,12 @@ class TestUnknownKeyLimit:
         with patch.object(hivemind_mqtt_protocol.LOG, "error") as log:
             for _ in range(20):
                 p._handle_mqtt_message(self._frame())
-                clock[0] += 0.2  # 4 seconds in total
+                clock[0] += 0.04  # 0.8 seconds in total
             assert p.hm_protocol.db.sync.call_count == 1
             assert p.hm_protocol.db.get_client_by_api_key.call_count == 1
             assert log.call_count == 1
 
-            clock[0] += 1.0
+            clock[0] += 0.3
             p._handle_mqtt_message(self._frame())
 
         assert p.hm_protocol.db.sync.call_count == 2
@@ -1166,7 +1166,7 @@ class TestUnknownKeyLimit:
         user.name = "late"
         p.hm_protocol.db.get_client_by_api_key.return_value = user
 
-        clock[0] += 5.0
+        clock[0] += 1.0
         p._handle_mqtt_message(self._frame())
 
         assert "nobody" in p._peers
