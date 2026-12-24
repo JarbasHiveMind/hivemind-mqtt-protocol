@@ -80,8 +80,8 @@ _DEFAULT_IDLE_TIMEOUT = 300
 
 #: Seconds in which a key that the database does not hold gets no second
 #: database read and no second log line. It stays short, because a satellite
-#: sends its first frame once: a client that was just added connects at once or
-#: after 1 second.
+#: sends its first frame once. A frame that arrives in that second is dropped
+#: too, so start a new client again if it does not connect.
 _UNKNOWN_KEY_WINDOW = 1.0
 #: Unknown keys remembered at a time; the oldest is forgotten first.
 _UNKNOWN_KEY_MAX = 1024
