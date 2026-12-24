@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.4a1](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/tree/0.3.4a1) (2026-12-24)
+
+[Full Changelog](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/compare/0.3.3a1...0.3.4a1)
+
+**Merged pull requests:**
+
+- fix: end the listener when the node calls stop\(\) [\#32](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/pull/32) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.3.3a1](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/tree/0.3.3a1) (2026-12-23)
 
 [Full Changelog](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/compare/0.3.2a1...0.3.3a1)
