@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.5a1](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/tree/0.3.5a1) (2026-12-24)
+
+[Full Changelog](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/compare/0.3.4a2...0.3.5a1)
+
+**Merged pull requests:**
+
+- fix: limit the log lines and database reads for unknown keys [\#36](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/pull/36) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.3.4a2](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/tree/0.3.4a2) (2026-12-24)
 
 [Full Changelog](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/compare/0.3.4a1...0.3.4a2)
