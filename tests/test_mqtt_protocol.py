@@ -794,29 +794,16 @@ class TestOnDisconnect:
 
 class TestIdleSweepDirect:
     def test_idle_sweep_evicts_stale_peer(self):
-        """Run _idle_sweep directly with a patched time.sleep so the loop
-        fires once and then is interrupted."""
+        """One pass of _idle_sweep, then a stop."""
         p = _make_protocol()
         p._build_client_connection("sat1")
         # Make the peer appear stale.
         p._last_seen["sat1"] = time.monotonic() - 9999
         p.hm_protocol.handle_client_disconnected.reset_mock()
 
-        call_count = [0]
-
-        def _fake_sleep(secs):
-            call_count[0] += 1
-            if call_count[0] >= 2:
-                raise StopIteration("stop loop")
-
-        import hivemind_mqtt_protocol as _mod
-        orig_sleep = _mod.time.sleep
-        _mod.time.sleep = _fake_sleep
-        try:
-            with pytest.raises(StopIteration):
-                p._idle_sweep(300)
-        finally:
-            _mod.time.sleep = orig_sleep
+        p._stopping = MagicMock()
+        p._stopping.wait.side_effect = [False, True]  # one pass, then the stop
+        p._idle_sweep(300)
 
         assert "sat1" not in p._peers
         p.hm_protocol.handle_client_disconnected.assert_called_once()
@@ -828,21 +815,9 @@ class TestIdleSweepDirect:
         p._last_seen["sat1"] = time.monotonic()  # fresh
         p.hm_protocol.handle_client_disconnected.reset_mock()
 
-        call_count = [0]
-
-        def _fake_sleep(secs):
-            call_count[0] += 1
-            if call_count[0] >= 2:
-                raise StopIteration("stop loop")
-
-        import hivemind_mqtt_protocol as _mod
-        orig_sleep = _mod.time.sleep
-        _mod.time.sleep = _fake_sleep
-        try:
-            with pytest.raises(StopIteration):
-                p._idle_sweep(300)
-        finally:
-            _mod.time.sleep = orig_sleep
+        p._stopping = MagicMock()
+        p._stopping.wait.side_effect = [False, True]  # one pass, then the stop
+        p._idle_sweep(300)
 
         assert "sat1" in p._peers
         p.hm_protocol.handle_client_disconnected.assert_not_called()
