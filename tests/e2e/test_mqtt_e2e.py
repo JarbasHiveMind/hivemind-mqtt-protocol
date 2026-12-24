@@ -14,6 +14,8 @@ import time
 from ovos_bus_client.message import Message
 from hivemind_bus_client.message import HiveMessage, HiveMessageType
 
+from .mqtt_satellite import MqttSatellite
+
 
 def _wait(predicate, timeout=5.0, interval=0.02):
     deadline = time.monotonic() + timeout
@@ -184,3 +186,21 @@ def test_unknown_api_key_is_rejected(mqtt_master):
     time.sleep(0.3)
     assert not mqtt_master.listener.clients
     client.disconnect()
+
+
+def test_a_satellite_added_after_a_refused_frame_connects(mqtt_master):
+    """The reference satellite sends its first frame once, then waits."""
+    sat = MqttSatellite(mqtt_master.broker, mqtt_master.master,
+                        name="late", prefix=mqtt_master.prefix)
+    early = mqtt_master.broker.make_client()
+    early.connect("localhost", 1883)
+    early.publish(sat.in_topic, b'{"msg_type": "ping"}', qos=1)
+    assert _wait(lambda: sat.api_key in mqtt_master.protocol._unknown_keys)
+
+    time.sleep(2)
+    sat.connect()
+    try:
+        assert sat.node.shim.handshake_event.wait(timeout=9)
+    finally:
+        sat.disconnect()
+        early.disconnect()

@@ -1122,3 +1122,60 @@ class TestRun:
 
         p._on_disconnect(mock_client_instance, None, 1)
         assert not marker.exists()
+
+
+class TestUnknownKeyLimit:
+    """Frames of a key that the database does not hold."""
+
+    @staticmethod
+    def _frame(key="nobody"):
+        msg = MagicMock()
+        msg.topic = f"hivemind/{key}/in"
+        msg.payload = b"{}"
+        return msg
+
+    @staticmethod
+    def _protocol(monkeypatch):
+        clock = [1000.0]
+        monkeypatch.setattr(hivemind_mqtt_protocol.time, "monotonic",
+                            lambda: clock[0])
+        p = _make_protocol()
+        p.hm_protocol.db.get_client_by_api_key.return_value = None
+        return p, clock
+
+    def test_one_read_and_one_log_line_for_each_window(self, monkeypatch):
+        p, clock = self._protocol(monkeypatch)
+        with patch.object(hivemind_mqtt_protocol.LOG, "error") as log:
+            for _ in range(20):
+                p._handle_mqtt_message(self._frame())
+                clock[0] += 0.04  # 0.8 seconds in total
+            assert p.hm_protocol.db.sync.call_count == 1
+            assert p.hm_protocol.db.get_client_by_api_key.call_count == 1
+            assert log.call_count == 1
+
+            clock[0] += 0.3
+            p._handle_mqtt_message(self._frame())
+
+        assert p.hm_protocol.db.sync.call_count == 2
+        assert log.call_count == 2
+
+    def test_a_client_that_was_added_connects_after_the_window(self, monkeypatch):
+        p, clock = self._protocol(monkeypatch)
+        p._handle_mqtt_message(self._frame())
+        user = MagicMock(client_id=1, password=None, allowed_types=[])
+        user.name = "late"
+        p.hm_protocol.db.get_client_by_api_key.return_value = user
+
+        clock[0] += 1.0
+        p._handle_mqtt_message(self._frame())
+
+        assert "nobody" in p._peers
+
+    def test_the_number_of_remembered_keys_has_a_bound(self, monkeypatch):
+        monkeypatch.setattr(hivemind_mqtt_protocol, "_UNKNOWN_KEY_MAX", 3)
+        p, _ = self._protocol(monkeypatch)
+
+        for key in "abcde":
+            p._handle_mqtt_message(self._frame(key))
+
+        assert list(p._unknown_keys) == ["c", "d", "e"]
