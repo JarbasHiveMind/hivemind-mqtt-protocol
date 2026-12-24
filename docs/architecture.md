@@ -97,6 +97,10 @@ or `<prefix>/<topic_namespace>/c2s/<api_key>` when `topic_namespace` is set:
 3. The satellite completes one HiveMind handshake. Both sides derive the same
    session key, and encrypted frames flow in both directions.
 
+A key that the database does not hold gets one database read and one log line
+in each 5 seconds. The master drops the other frames of that key. A client that
+was added in that time connects with its first frame after it.
+
 Because the master starts the handshake in step 2, the satellite must not
 start its own handshake before that first round-trip. Doing so would race the
 master's request and derive a mismatched key.

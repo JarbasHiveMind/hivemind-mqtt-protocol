@@ -78,6 +78,13 @@ _OFFLINE = "offline"
 
 _DEFAULT_IDLE_TIMEOUT = 300
 
+#: Seconds in which a key that the database does not hold gets no second
+#: database read and no second log line. A client that was added in that time
+#: connects when they are over.
+_UNKNOWN_KEY_WINDOW = 5.0
+#: Unknown keys remembered at a time; the oldest is forgotten first.
+_UNKNOWN_KEY_MAX = 1024
+
 
 #: Config keys whose values are credentials. They are replaced before the
 #: config is logged, and the config is kept out of the dataclass repr, so a
@@ -176,6 +183,8 @@ class HiveMindMqttProtocol(NetworkProtocol):
     _mqtt: Optional[mqtt.Client] = field(default=None, init=False, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
     _stopping: threading.Event = field(default_factory=threading.Event, init=False, repr=False)
+    #: api_key -> time of its last database read that found no client
+    _unknown_keys: Dict[str, float] = field(default_factory=dict, init=False, repr=False)
 
     # ------------------------------------------------------------------
     # Helpers
@@ -368,6 +377,10 @@ class HiveMindMqttProtocol(NetworkProtocol):
     # ------------------------------------------------------------------
 
     def _build_client_connection(self, api_key: str) -> Optional[HiveMindClientConnection]:
+        read_at = self._unknown_keys.get(api_key)
+        if read_at is not None and time.monotonic() - read_at < _UNKNOWN_KEY_WINDOW:
+            return None
+
         mqttclient = self._mqtt
         qos_fn = self._qos
         out = self.out_topic(api_key)
@@ -397,7 +410,12 @@ class HiveMindMqttProtocol(NetworkProtocol):
         self.hm_protocol.db.sync()
         user = self.hm_protocol.db.get_client_by_api_key(api_key)
 
+        # a dict keeps insertion order, so the first key is the oldest
+        self._unknown_keys.pop(api_key, None)
         if not user:
+            if len(self._unknown_keys) >= _UNKNOWN_KEY_MAX:
+                del self._unknown_keys[next(iter(self._unknown_keys))]
+            self._unknown_keys[api_key] = time.monotonic()
             LOG.error(f"[MQTT] Invalid api_key in topic: {api_key!r}")
             self.hm_protocol.handle_invalid_key_connected(conn)
             return None
