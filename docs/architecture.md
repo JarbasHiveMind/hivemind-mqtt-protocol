@@ -101,6 +101,16 @@ Because the master starts the handshake in step 2, the satellite must not
 start its own handshake before that first round-trip. Doing so would race the
 master's request and derive a mismatched key.
 
+### Refusal
+
+When the password that the master stores for a satellite is too weak, the master
+creates no connection. It publishes `{"error": "password below strength policy"}`
+on the `out` topic of that satellite. The message is plain JSON, is not a
+`HiveMessage`, and is not retained. The master sends it again for each frame that
+the satellite publishes. An unknown `api_key` gets no answer.
+[Operations](operations.md#a-satellite-is-refused-for-a-weak-password) has the
+correction.
+
 ### Master self-presence
 
 The master publishes its own presence to `<prefix>/<master_name>/status`, or

@@ -192,7 +192,6 @@ def test_unknown_api_key_is_rejected(mqtt_master):
 
 # --- refusal --------------------------------------------------------------
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="hivemind-mqtt-protocol#34")
 def test_a_weak_stored_password_is_refused_with_a_reason(mqtt_master, connected_satellite):
     """The satellite with the weak password gets the reason, the other one nothing."""
     _, other = connected_satellite

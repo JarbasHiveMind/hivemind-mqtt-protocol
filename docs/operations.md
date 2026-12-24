@@ -88,6 +88,17 @@ add-on), you can run `hivemind-core` alongside it and share the broker. Use a
 distinct `topic_prefix` and per-satellite ACLs so HiveMind traffic stays
 isolated from the rest of the HA MQTT namespace.
 
+## A satellite is refused for a weak password
+
+The server refuses a client when the password that it stores for that client is easy to guess. The satellite receives `{"error": "password below strength policy"}` on its `out` topic, in place of the `HELLO`. The log of the server names the client. A new attempt with the same password gets the same answer.
+
+`hivemind-core` has no command that changes a password, so replace the client:
+
+1. Find the ID of the client with `hivemind-core list-clients`.
+2. Run `hivemind-core delete-client <id>`.
+3. Run `hivemind-core add-client --name <name> --access-key <access key> --allow <message type>` with the same access key. Without `--password`, the command makes a strong password and prints it. Repeat `--allow` for each message type of the old client, and set its other permissions again.
+4. Store the new password on the satellite, then start the satellite again.
+
 ## Authoring a transport plugin
 
 See [hivemind-websocket-protocol: authoring a transport plugin](https://github.com/JarbasHiveMind/hivemind-websocket-protocol/blob/dev/docs/architecture.md#authoring-a-transport-plugin)

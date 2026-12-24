@@ -143,6 +143,8 @@ the legacy layout, with the namespaced layout (`topic_namespace` set) in bracket
    the master create the logical connection and reply, over the `out` topic,
    with its `HELLO` and handshake request. The satellite then runs the normal
    HiveMind handshake and exchanges encrypted frames.
+   A JSON object with an `error` field in place of the `HELLO` is a refusal. See
+   [Refusal](docs/architecture.md#refusal).
 
 A reference satellite that drives a real `HiveMindSlaveProtocol` over MQTT
 lives in the end-to-end test harness (`tests/e2e/mqtt_satellite.py`). See

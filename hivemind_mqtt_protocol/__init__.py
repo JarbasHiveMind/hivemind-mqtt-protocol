@@ -45,6 +45,7 @@ Two layers, consistent with the design doc:
 """
 
 import hashlib
+import json
 import os
 import socket
 import threading
@@ -56,7 +57,7 @@ from typing import Any, Dict, Optional
 import paho.mqtt.client as mqtt
 from ovos_bus_client.session import Session
 from ovos_utils.log import LOG
-from poorman_handshake import PasswordHandShake
+from poorman_handshake import PasswordHandShake, WeakPasswordError
 
 try:
     from hivemind_core.config import runtime_password_min_bits
@@ -409,7 +410,15 @@ class HiveMindMqttProtocol(NetworkProtocol):
         conn.can_escalate = user.can_escalate
         conn.is_admin = user.is_admin
         if user.password:
-            conn.pswd_handshake = PasswordHandShake(user.password, min_bits=runtime_password_min_bits())
+            try:
+                conn.pswd_handshake = PasswordHandShake(user.password, min_bits=runtime_password_min_bits())
+            except WeakPasswordError as error:
+                LOG.warning(f"[MQTT] refusing {conn.name!r}: its stored password "
+                            f"fails the strength policy ({error})")
+                # MQTT has no close frame to carry a reason. The text is the
+                # close reason of hivemind-websocket-protocol for this refusal.
+                do_send(json.dumps({"error": "password below strength policy"}))
+                return None
 
         conn.node_type = HiveMindNodeType.NODE
 
