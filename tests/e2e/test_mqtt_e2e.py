@@ -9,10 +9,14 @@ routing and LWT presence run unchanged.
 Mirrors the pattern the websocket protocol's e2e suite uses (real protocol,
 faithful-but-in-process transport).
 """
+import json
 import time
 
+import pytest
 from ovos_bus_client.message import Message
 from hivemind_bus_client.message import HiveMessage, HiveMessageType
+
+from .mqtt_satellite import MqttSatellite
 
 
 def _wait(predicate, timeout=5.0, interval=0.02):
@@ -184,3 +188,27 @@ def test_unknown_api_key_is_rejected(mqtt_master):
     time.sleep(0.3)
     assert not mqtt_master.listener.clients
     client.disconnect()
+
+
+# --- refusal --------------------------------------------------------------
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="hivemind-mqtt-protocol#34")
+def test_a_weak_stored_password_is_refused_with_a_reason(mqtt_master, connected_satellite):
+    """The satellite with the weak password gets the reason, the other one nothing."""
+    _, other = connected_satellite
+    weak = MqttSatellite(mqtt_master.broker, mqtt_master.master,
+                         name="S1", prefix=mqtt_master.prefix)
+    weak.node.identity.password = "123456"
+    received = []
+    weak.client.on_message = lambda client, userdata, msg: received.append(msg)
+    before = len(mqtt_master.broker.published)
+    weak.connect(allowed_types=[])
+
+    assert _wait(lambda: received), "the satellite got no answer"
+    assert [(m.topic, json.loads(m.payload)) for m in received] == [
+        (weak.out_topic, {"error": "password below strength policy"})]
+    published = mqtt_master.broker.published[before:]
+    assert other.out_topic not in [topic for topic, _, _ in published]
+    # retained, the reason would greet the satellite after the password is fixed
+    assert mqtt_master.broker.retained(weak.out_topic) is None
+    assert not any(weak.api_key in peer for peer in mqtt_master.listener.clients)
