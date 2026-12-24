@@ -90,23 +90,25 @@ isolated from the rest of the HA MQTT namespace.
 
 ## A satellite is refused for a weak password
 
-The server refuses a client when the password that it stores for that client is easy to guess. The satellite receives `{"error": "password below strength policy"}` on its `out` topic, in place of the `HELLO`. The log of the server names the client.
+The server refuses a client when the password that it stores for that client is easy to guess. It publishes `{"error": "password below strength policy"}` on the `out` topic of the satellite, in place of the `HELLO`. The log of `hivemind-core` names the client.
 
 `hivemind-core` has no command that changes a password, so replace the client. Run the commands on the server. A restart of the server is not necessary.
 
+**The new client has none of the restrictions of the old one.** A skill that you blocked with `blacklist-skill`, for example, is open again until you repeat the command in step 4. `list-clients` does not show permissions, so make a list of them first.
+
 1. Find the ID of the client with `hivemind-core list-clients`.
-2. Run `hivemind-core delete-client <id>` and confirm with `y`. This also deletes the permissions of the client, which `list-clients` does not show.
-3. Add the client again with the same access key. Without `--password`, the command makes a strong password and prints it:
+2. Run `hivemind-core delete-client <id>` and confirm with `y`.
+3. Add the client again with the same access key. Without `--password`, the command makes a strong password. It prints the password and the new `Node ID`:
 
    ```bash
    hivemind-core add-client --name <name> --access-key <access key> \
      --allow ovos.utterance.handle --allow recognizer_loop:utterance
    ```
 
-4. Give the client its other permissions again. When a message type is missing, the log of the server has `policy denied '<message type>'`, and `hivemind-core allow-msg <message type> <new id>` adds it. [Clients](https://github.com/JarbasHiveMind/HiveMind-core/blob/dev/docs/clients.md#reference) lists the commands for the other permissions.
-5. Store the new password in the settings of the satellite, then start the satellite again. A device that stores a pre-shared key in place of the password needs a new key from `hivemind-core derive-psk`.
+4. Give the client its other permissions and restrictions again, with the new ID. [Clients](https://github.com/JarbasHiveMind/HiveMind-core/blob/dev/docs/clients.md#reference) lists the commands. When a message type is missing, the log has `policy denied '<message type>'`, and `hivemind-core allow-msg <message type> <new id>` adds it.
+5. Store the new password in the settings of the satellite, then start the satellite again. Some small devices store a key that was made from the password. Make that key again with `hivemind-core derive-psk --password <new password> --node-id <node ID of the server>`.
 
-A satellite that receives this message logs the reason and tries again slowly, for example once each minute.
+If you write your own satellite, log the reason when this message arrives, and try again slowly, for example once each minute.
 
 ## Authoring a transport plugin
 
