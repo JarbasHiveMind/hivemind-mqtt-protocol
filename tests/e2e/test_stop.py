@@ -122,8 +122,10 @@ def test_run_returns_at_once_after_a_stop(broker):
     protocol = _protocol()
     protocol.stop()
 
-    protocol.run()
+    thread = _run(protocol)
+    thread.join(5)
 
+    assert not thread.is_alive()
     assert protocol._mqtt is None
 
 
