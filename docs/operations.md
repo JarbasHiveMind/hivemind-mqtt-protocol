@@ -88,6 +88,28 @@ add-on), you can run `hivemind-core` alongside it and share the broker. Use a
 distinct `topic_prefix` and per-satellite ACLs so HiveMind traffic stays
 isolated from the rest of the HA MQTT namespace.
 
+## A satellite is refused for a weak password
+
+The server refuses a client when the password that it stores for that client is easy to guess. It publishes `{"error": "password below strength policy"}` on the `out` topic of the satellite, in place of the `HELLO`. The log of `hivemind-core` names the client.
+
+`hivemind-core` has no command that changes a password, so replace the client. Run the commands on the server. A restart of the server is not necessary.
+
+**The new client has none of the restrictions of the old one.** For example, the client can use a skill again that you blocked with `blacklist-skill`, until you repeat the command in step 4. No command lists the restrictions of a client. If you do not know them, look for them in the client database, or in a backup of it, before step 2.
+
+1. Find the ID of the client with `hivemind-core list-clients`.
+2. Run `hivemind-core delete-client <id>` and confirm with `y`.
+3. Add the client again with the same access key. Without `--password`, the command makes a strong password. It prints the password and the new `Node ID`:
+
+   ```bash
+   hivemind-core add-client --name <name> --access-key <access key> \
+     --allow ovos.utterance.handle --allow recognizer_loop:utterance
+   ```
+
+4. Give the client its other permissions and restrictions again. Use the new ID, because a command with the old ID changes nothing for this client. [Clients](https://github.com/JarbasHiveMind/HiveMind-core/blob/dev/docs/clients.md#reference) lists the commands. When a message type is missing, the log has `policy denied '<message type>'`, and `hivemind-core allow-msg <message type> <new id>` adds it.
+5. Store the new password in the settings of the satellite, then start the satellite again. A microcontroller can store a key that was made from the password with `hivemind-core derive-psk`. Make that key again with the new password and the same `--node-id` as before. That value identifies the server. It is not the ID of the client.
+
+If you write your own satellite, log the reason when this message arrives, and try again slowly, for example once each minute.
+
 ## Authoring a transport plugin
 
 See [hivemind-websocket-protocol: authoring a transport plugin](https://github.com/JarbasHiveMind/hivemind-websocket-protocol/blob/dev/docs/architecture.md#authoring-a-transport-plugin)
