@@ -1,9 +1,9 @@
 # hivemind-mqtt-protocol documentation
 <!-- agent-hint
 covers: the reading order of the docs and one line for each page
-source: docs/
+source: docs/, pyproject.toml, hivemind_mqtt_protocol/__init__.py
 generated: no
-verify: diff <(ls docs/*.md | grep -v index.md | xargs -n1 basename | sort) <(grep -o '([a-z0-9-]*\.md)' docs/index.md | tr -d '()' | sort -u)
+verify: python3 docs/check_examples.py
 see: ../README.md
 -->
 
@@ -21,6 +21,8 @@ flowchart LR
 uv pip install --prerelease=allow hivemind-core hivemind-mqtt-protocol
 ```
 
+Put this block in `~/.config/hivemind-core/server.json`:
+
 ```json
 {
   "network_protocol": {
@@ -33,15 +35,17 @@ uv pip install --prerelease=allow hivemind-core hivemind-mqtt-protocol
 hivemind-core listen
 ```
 
+The server log holds this message when the broker accepts the server:
+
 ```text
-... hivemind_mqtt_protocol:_on_connect - INFO - [MQTT] Connected to broker
+[MQTT] Connected to broker
 ```
 
 ## Pages
 
 | Page | What you get there |
 | :--- | :--- |
-| [Configure](configure.md) | the `server.json` block, the broker, TLS and topic namespaces |
+| [Configure](configuration.md) | the `server.json` block, the broker, TLS and topic namespaces |
 | [Connect a client](connect.md) | the steps a satellite takes, and a reference satellite |
 | [Security](security.md) | broker access rules, and what the transport cannot do |
 | [Reference](reference.md) | each configuration key and topic |
