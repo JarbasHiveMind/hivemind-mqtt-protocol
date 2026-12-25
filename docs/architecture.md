@@ -29,6 +29,14 @@ uv run pytest tests/
 
 `tests/test_mqtt_protocol.py` uses a mock paho client. `tests/e2e/` runs the real server and a real client protocol over an in-process broker (`tests/e2e/broker.py`), so no external broker is necessary.
 
+## Unknown keys
+
+A key that the database does not hold gets at most one database read in each second. The master drops the other frames of that key in that second.
+
+## Stop
+
+`HiveMindMqttProtocol.stop()` ends `run()` and the idle sweep. It publishes `offline` on the status topic of each connected satellite and on the status topic of the master. Then it leaves the broker.
+
 To write another transport, see [the WebSocket transport](https://github.com/JarbasHiveMind/hivemind-websocket-protocol/blob/dev/docs/architecture.md#write-a-transport-plugin).
 
 ---

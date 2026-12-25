@@ -735,6 +735,26 @@ class TestOnMessageEdgeCases:
 
         p.hm_protocol.handle_message.assert_not_called()
 
+    def test_an_error_in_the_handler_drops_only_that_message(self):
+        """The message of the next satellite is handled."""
+        p = _make_protocol()
+        p.hm_protocol.handle_message.side_effect = [RuntimeError("boom"), None]
+
+        p._on_message(p._mqtt, None, self._make_msg("hivemind/sat1/in", b"data"))
+        p._on_message(p._mqtt, None, self._make_msg("hivemind/sat2/in", b"data"))
+
+        assert [c.args[1].key for c in
+                p.hm_protocol.handle_message.call_args_list] == ["sat1", "sat2"]
+
+    def test_an_error_while_a_satellite_connects_drops_only_that_message(self):
+        p = _make_protocol()
+        p.hm_protocol.db.sync.side_effect = [OSError("disk"), None]
+
+        p._on_message(p._mqtt, None, self._make_msg("hivemind/sat1/in", b"data"))
+        p._on_message(p._mqtt, None, self._make_msg("hivemind/sat2/in", b"data"))
+
+        assert list(p._peers) == ["sat2"]
+
     def test_known_peer_last_seen_updated(self):
         """Inbound c2s from known peer updates _last_seen timestamp."""
         p = _make_protocol()
@@ -774,29 +794,16 @@ class TestOnDisconnect:
 
 class TestIdleSweepDirect:
     def test_idle_sweep_evicts_stale_peer(self):
-        """Run _idle_sweep directly with a patched time.sleep so the loop
-        fires once and then is interrupted."""
+        """One pass of _idle_sweep, then a stop."""
         p = _make_protocol()
         p._build_client_connection("sat1")
         # Make the peer appear stale.
         p._last_seen["sat1"] = time.monotonic() - 9999
         p.hm_protocol.handle_client_disconnected.reset_mock()
 
-        call_count = [0]
-
-        def _fake_sleep(secs):
-            call_count[0] += 1
-            if call_count[0] >= 2:
-                raise StopIteration("stop loop")
-
-        import hivemind_mqtt_protocol as _mod
-        orig_sleep = _mod.time.sleep
-        _mod.time.sleep = _fake_sleep
-        try:
-            with pytest.raises(StopIteration):
-                p._idle_sweep(300)
-        finally:
-            _mod.time.sleep = orig_sleep
+        p._stopping = MagicMock()
+        p._stopping.wait.side_effect = [False, True]  # one pass, then the stop
+        p._idle_sweep(300)
 
         assert "sat1" not in p._peers
         p.hm_protocol.handle_client_disconnected.assert_called_once()
@@ -808,21 +815,9 @@ class TestIdleSweepDirect:
         p._last_seen["sat1"] = time.monotonic()  # fresh
         p.hm_protocol.handle_client_disconnected.reset_mock()
 
-        call_count = [0]
-
-        def _fake_sleep(secs):
-            call_count[0] += 1
-            if call_count[0] >= 2:
-                raise StopIteration("stop loop")
-
-        import hivemind_mqtt_protocol as _mod
-        orig_sleep = _mod.time.sleep
-        _mod.time.sleep = _fake_sleep
-        try:
-            with pytest.raises(StopIteration):
-                p._idle_sweep(300)
-        finally:
-            _mod.time.sleep = orig_sleep
+        p._stopping = MagicMock()
+        p._stopping.wait.side_effect = [False, True]  # one pass, then the stop
+        p._idle_sweep(300)
 
         assert "sat1" in p._peers
         p.hm_protocol.handle_client_disconnected.assert_not_called()
@@ -1127,3 +1122,60 @@ class TestRun:
 
         p._on_disconnect(mock_client_instance, None, 1)
         assert not marker.exists()
+
+
+class TestUnknownKeyLimit:
+    """Frames of a key that the database does not hold."""
+
+    @staticmethod
+    def _frame(key="nobody"):
+        msg = MagicMock()
+        msg.topic = f"hivemind/{key}/in"
+        msg.payload = b"{}"
+        return msg
+
+    @staticmethod
+    def _protocol(monkeypatch):
+        clock = [1000.0]
+        monkeypatch.setattr(hivemind_mqtt_protocol.time, "monotonic",
+                            lambda: clock[0])
+        p = _make_protocol()
+        p.hm_protocol.db.get_client_by_api_key.return_value = None
+        return p, clock
+
+    def test_one_read_and_one_log_line_for_each_window(self, monkeypatch):
+        p, clock = self._protocol(monkeypatch)
+        with patch.object(hivemind_mqtt_protocol.LOG, "error") as log:
+            for _ in range(20):
+                p._handle_mqtt_message(self._frame())
+                clock[0] += 0.04  # 0.8 seconds in total
+            assert p.hm_protocol.db.sync.call_count == 1
+            assert p.hm_protocol.db.get_client_by_api_key.call_count == 1
+            assert log.call_count == 1
+
+            clock[0] += 0.3
+            p._handle_mqtt_message(self._frame())
+
+        assert p.hm_protocol.db.sync.call_count == 2
+        assert log.call_count == 2
+
+    def test_a_client_that_was_added_connects_after_the_window(self, monkeypatch):
+        p, clock = self._protocol(monkeypatch)
+        p._handle_mqtt_message(self._frame())
+        user = MagicMock(client_id=1, password=None, allowed_types=[])
+        user.name = "late"
+        p.hm_protocol.db.get_client_by_api_key.return_value = user
+
+        clock[0] += 1.0
+        p._handle_mqtt_message(self._frame())
+
+        assert "nobody" in p._peers
+
+    def test_the_number_of_remembered_keys_has_a_bound(self, monkeypatch):
+        monkeypatch.setattr(hivemind_mqtt_protocol, "_UNKNOWN_KEY_MAX", 3)
+        p, _ = self._protocol(monkeypatch)
+
+        for key in "abcde":
+            p._handle_mqtt_message(self._frame(key))
+
+        assert list(p._unknown_keys) == ["c", "d", "e"]
