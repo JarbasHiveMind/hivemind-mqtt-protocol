@@ -23,7 +23,7 @@ Keys go in the `hivemind-mqtt-plugin` block of `server.json`. Each key is option
 | `tls_ca_certs` | none | CA bundle for the broker certificate. |
 | `tls_certfile` | none | Client certificate. |
 | `tls_keyfile` | none | Client key. |
-| `tls_insecure` | `false` | Do not check the broker certificate. |
+| `tls_insecure` | `false` | Do not check the host name in the broker certificate. The certificate must still come from a trusted CA. |
 | `health_file` | none | A file that the server writes on a broker connection and removes on a disconnect. |
 | `reconnect_min_delay` | `1` | First delay before a reconnect, in seconds. The lowest value is 1. |
 | `reconnect_max_delay` | `30` | Longest delay before a reconnect, in seconds. |
@@ -34,7 +34,7 @@ Keys go in the `hivemind-mqtt-plugin` block of `server.json`. Each key is option
 | `qos` | `1` | QoS of the inbound subscription, and of the messages before the Noise session. |
 | `idle_timeout` | `300` | Seconds without a message from a satellite before the server drops it. `0` or less turns this off. |
 
-The derived client id is `hivemind-<namespace or server name>-<hash of the suffix>`. The server name is the name of the node identity, or `master` when it has none.
+The derived client id is `hivemind-<namespace or server name>-<hash of the suffix>`. The server name is the name of the node identity, or `unnamed-node` when the identity has no name.
 
 ## Topics
 

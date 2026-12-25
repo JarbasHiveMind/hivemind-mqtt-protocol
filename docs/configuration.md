@@ -58,11 +58,15 @@ Make a broker user for the server:
 sudo mosquitto_passwd -c /etc/mosquitto/passwd hivemind-server
 ```
 
-Then write the access rules of [Security](security.md#broker-access-rules).
+Then write the access rules of [Security](security.md#broker-access-rules), and restart the broker so that it reads the files:
+
+```bash
+sudo systemctl restart mosquitto
+```
 
 ## TLS
 
-Point the broker at its certificate:
+To point the broker at its certificate, add these lines to `hivemind.conf`, then restart the broker:
 
 ```
 listener 8883
@@ -86,7 +90,7 @@ require_certificate false
 }
 ```
 
-The `tls_` keys have an effect only when `tls` is `true`. The transport checks the broker certificate. `tls_insecure` turns the check off; use it only in a test. For a client certificate, add `tls_certfile` and `tls_keyfile`.
+The `tls_` keys have an effect only when `tls` is `true`. The transport checks the broker certificate and the host name in it. `tls_insecure` turns off only the host name check; use it only in a test. For a private CA or a self-signed certificate, set `tls_ca_certs`; without that key, the transport trusts the CA certificates of the system. For a client certificate, add `tls_certfile` and `tls_keyfile`.
 
 ## Topic namespace
 
