@@ -35,6 +35,13 @@ topic write hivemind/my-key/in
 topic readwrite hivemind/my-key/status
 ```
 
+Make the broker login of the satellite. Do not use `-c` here, because it overwrites the password file:
+
+```bash
+sudo mosquitto_passwd /etc/mosquitto/passwd my-key
+sudo systemctl restart mosquitto
+```
+
 With `topic_namespace` set, the server needs `topic readwrite hivemind/<namespace>/#`. Under that base, a satellite needs `write` on `c2s/<key>`, `read` on `s2c/<key>`, and `readwrite` on `status/<key>`.
 
 To learn of a server restart, a satellite also needs `read` on the status topic of the server.

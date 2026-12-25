@@ -122,7 +122,9 @@ The namespace must be one topic level. The transport removes a `/` at the start 
 
 ## Several replicas
 
-Two replicas of one server need two different broker client ids, or the broker disconnects one. The default id holds a hash of `client_id_suffix`, or of `$HOSTNAME`, or of the machine name. Set `client_id_suffix` when two replicas share a name.
+Give each replica its own `topic_namespace`, and let each satellite use the topics of one replica. Replicas that share topics all answer each satellite, and that breaks its session.
+
+Each replica also needs its own broker client id, or the broker disconnects one. The default id holds the namespace and a hash of `client_id_suffix`, or of `$HOSTNAME`, or of the machine name. Set `client_id_suffix` when two replicas share a namespace and a machine name.
 
 ## Readiness probe
 
