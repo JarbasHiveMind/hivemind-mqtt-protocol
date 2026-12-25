@@ -56,7 +56,10 @@ Make a broker user for the server:
 
 ```bash
 sudo mosquitto_passwd -c /etc/mosquitto/passwd hivemind-server
+sudo chown mosquitto:mosquitto /etc/mosquitto/passwd
 ```
+
+The broker runs as the user `mosquitto`, and that user must be able to read the file.
 
 Then write the access rules of [Security](security.md#broker-access-rules), and restart the broker so that it reads the files:
 
@@ -76,12 +79,18 @@ keyfile  /etc/mosquitto/server.key
 require_certificate false
 ```
 
+The user `mosquitto` must be able to read these three files.
+
+In `server.json`, point the transport at that listener:
+
 ```json
 {
   "network_protocol": {
     "hivemind-mqtt-plugin": {
       "broker_host": "mqtt.example.com",
       "broker_port": 8883,
+      "broker_username": "hivemind-server",
+      "broker_password": "a-broker-password",
       "tls": true,
       "tls_ca_certs": "/etc/hivemind/ca.crt",
       "idle_timeout": 0
@@ -95,6 +104,8 @@ The `tls_` keys have an effect only when `tls` is `true`. The transport checks t
 ## Topic namespace
 
 When several servers share one broker, give each one a namespace. Its topics then stay under `<prefix>/<namespace>/`, and one access rule covers them.
+
+The block shows only the keys of this section. Keep the login keys and `idle_timeout` of the first example.
 
 ```json
 {

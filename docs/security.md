@@ -45,7 +45,7 @@ The server masks `broker_password` when it logs its configuration.
 
 - **It does not survive an idle eviction.** After `idle_timeout` seconds without a message from the satellite (300 by default), the server drops the connection. It sends nothing on the `out` topic. It publishes a retained `offline` on the status topic of the satellite. A satellite that keeps its old session loses its next message. Set `idle_timeout` to `0`. This avoids [issue 29](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/issues/29).
 - **It gives no reason for a weak password.** A satellite whose stored password is below the strength policy of the server gets no answer. See [issue 34](https://github.com/JarbasHiveMind/hivemind-mqtt-protocol/issues/34).
-- **After the handshake, the server sends each message with QoS 0.** The broker can drop such a message. The `qos` key does not change this.
+- **After the handshake, the server sends each message with QoS 0.** The `qos` key does not change this. The broker can drop such a message. The satellite then cannot decrypt the messages that follow, and it must connect again.
 - One access key is one connection. Two satellites cannot share a key.
 - The server publishes frames with no retain flag. The broker keeps no frame for a satellite that subscribes later.
 - A server restart ends each session. The satellite must connect again.
